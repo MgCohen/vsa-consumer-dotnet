@@ -1,4 +1,4 @@
-namespace Consumer.Plugins.Journal.Handlers.Requests;
+namespace Consumer.Plugins.Journal.Infrastructure;
 
 public sealed class JournalLog(int maxLines) {
     readonly Queue<string> lines = new();

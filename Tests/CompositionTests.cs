@@ -5,7 +5,7 @@ using Consumer.Features.Counter.Presenters;
 using Consumer.Features.Counter.Slices.Increment;
 using Consumer.Features.Counter.Slices.Reset;
 using Consumer.Host;
-using Consumer.Plugins.Journal.Handlers.Requests;
+using Consumer.Plugins.Journal.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Umpire.Kernels;
 using Umpire.Messages.Contracts;
