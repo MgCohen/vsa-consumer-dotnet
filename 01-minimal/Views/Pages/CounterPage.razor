@@ -1,0 +1,11 @@
+@page "/"
+@using Minimal.Features.Counter.Presenters
+@inject CounterPresenter Presenter
+
+<PageTitle>Counter</PageTitle>
+<h1>Counter</h1>
+@if (Presenter.Increment.Error is { } error) {
+    <p class="error">@error</p>
+}
+<p>Value: @Presenter.Value</p>
+<button @onclick="Presenter.IncrementAsync">Add 1</button>

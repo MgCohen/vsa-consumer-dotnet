@@ -1,0 +1,17 @@
+@page "/"
+@using Variant.Features.Counter.Presenters
+@using Variant.GameFeatures.Clock.Presenters
+@inject CounterPresenter Presenter
+@inject ClockPresenter Clock
+
+<PageTitle>Counter</PageTitle>
+<h1>Counter</h1>
+@if (Presenter.Increment.Error is { } error) {
+    <p class="error">@error</p>
+}
+<p>Value: @Presenter.Value</p>
+<button @onclick="Presenter.IncrementAsync">Add 1</button>
+
+<h2>Clock</h2>
+<p>Ticks: @Clock.Ticks</p>
+<button @onclick="Clock.Tick">Tick</button>

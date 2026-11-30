@@ -1,5 +1,5 @@
-# Builds and tests the app with the published Umpire packages from GitHub Packages.
-# The build of Consumer.csproj runs the architecture check (Umpire.Engine.Build).
+# Builds and tests each sample with the published Umpire packages from GitHub Packages.
+# Each build runs the architecture check of the sample (Umpire.Engine).
 name: CI
 
 on:
@@ -12,19 +12,33 @@ permissions:
   packages: read
 
 jobs:
-  test:
+  sample:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { folder: 01-minimal, solution: Minimal.slnx, tests: false }
+          - { folder: 02-tests, solution: Tested.slnx, tests: true }
+          - { folder: 03-custom-rules, solution: Ruled.slnx, tests: false }
+          - { folder: 04-console, solution: Terminal.slnx, tests: false }
+          - { folder: 05-pack-variant, solution: Variant.slnx, tests: false }
+    name: ${{ matrix.folder }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.folder }}
     env:
-      # nuget.config reads the token of the Umpire feed from GITHUB_TOKEN.
+      # The nuget.config of each sample reads the token of the Umpire feed from GITHUB_TOKEN.
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      UMPIRE_VERSION: 0.2.0-preview.25
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-dotnet@v4
         with:
-          global-json-file: global.json
+          dotnet-version: 10.0.x
 
-      - run: dotnet tool restore
-      - run: dotnet umpire doctor
-      - run: dotnet build Consumer.slnx
-      - run: dotnet test --solution Consumer.slnx --no-build
+      - run: dotnet tool exec Umpire.Cli@$UMPIRE_VERSION -y -- doctor
+      - run: dotnet build ${{ matrix.solution }}
+      - if: matrix.tests
+        run: dotnet tool exec Umpire.Cli@$UMPIRE_VERSION -y -- test
