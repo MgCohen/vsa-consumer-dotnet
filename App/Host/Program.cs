@@ -1,3 +1,5 @@
 using Consumer.App.Host;
+using Umpire.Hosts.Web;
+using Umpire.Kernels;
 
-return new ConsumerApp().Run(args);
+return await AppBuilder<ConsumerApp>.WithHost(new WebHost(args)).Run();

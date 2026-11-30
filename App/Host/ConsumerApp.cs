@@ -1,7 +1,6 @@
 namespace Consumer.App.Host;
 
-using Umpire.Vsa;
-using Umpire.Vsa.Hosts.Web;
-using Umpire.Kernel;
+using Umpire.Kernels;
+using Umpire.Vsa.Composition;
 
-public class ConsumerApp : App<Vsa<WebVsaHost>>;
+public class ConsumerApp : App<VsaKernel>;

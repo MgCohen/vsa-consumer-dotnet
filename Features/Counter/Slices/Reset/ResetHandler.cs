@@ -8,7 +8,7 @@ using Umpire.Vsa.Infrastructure;
 sealed class ResetHandler(IRepository<Tally, TallyId> tallies) : CommandHandler<ResetCommand, ResetResult> {
     static readonly Error NotFound = new("counter.not_found", "The counter does not exist.");
 
-    public override async Task<Result<ResetResult>> HandleAsync(Envelope<ResetCommand> envelope) {
+    public override async Task<Result<ResetResult>> HandleAsync(IEnvelope<ResetCommand> envelope) {
         if (await tallies.GetAsync(TallyId.Main, envelope.Cancellation) is not { } tally) {
             return NotFound;
         }

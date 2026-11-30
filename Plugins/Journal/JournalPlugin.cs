@@ -8,7 +8,7 @@ using Umpire.Vsa.Composition;
 using Umpire.Vsa.Handlers.Requests;
 
 public sealed class JournalPlugin : Plugin<JournalSettings> {
-    public override void Configure(IServiceCollection services, JournalSettings settings) {
+    protected override void Configure(IServiceCollection services, JournalSettings settings) {
         services.AddSingleton(new JournalLog(settings.MaxLines));
         services.AddPipeline(new PipelineBuilder<Journaled>()
             .HandlersOf(typeof(RequestHandler<,>))

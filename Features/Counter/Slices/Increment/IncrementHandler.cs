@@ -2,16 +2,15 @@ namespace Consumer.Features.Counter.Slices.Increment;
 
 using Consumer.Features.Counter.Domain;
 using Umpire.Messages.Contracts;
-using Umpire.Vsa.Contracts.Events;
 using Umpire.Vsa.Handlers.Requests;
 using Umpire.Vsa.Infrastructure;
 
-sealed class IncrementHandler(IRepository<Tally, TallyId> tallies, IIntegrationEventPublisher events)
+sealed class IncrementHandler(IRepository<Tally, TallyId> tallies, IBus bus)
     : RequestHandler<IncrementRequest, IncrementResponse> {
     static readonly Error NotFound = new("counter.not_found", "The counter does not exist.");
     static readonly Error AtMax = new("counter.at_max", "The counter is at its maximum.");
 
-    public override async Task<Result<IncrementResponse>> HandleAsync(Envelope<IncrementRequest> envelope) {
+    public override async Task<Result<IncrementResponse>> HandleAsync(IEnvelope<IncrementRequest> envelope) {
         if (await tallies.GetAsync(TallyId.Main, envelope.Cancellation) is not { } tally) {
             return NotFound;
         }
@@ -21,7 +20,7 @@ sealed class IncrementHandler(IRepository<Tally, TallyId> tallies, IIntegrationE
         tally.Add(envelope.Message.Amount);
         tallies.Add(tally);
         await tallies.SaveChangesAsync(envelope.Cancellation);
-        await events.PublishAsync(new CounterIncremented(tally.Value, tally.Max), envelope.Cancellation);
+        await bus.Publish(new CounterIncremented(tally.Value, tally.Max), envelope.Cancellation);
         return new IncrementResponse(tally.Value);
     }
 }
