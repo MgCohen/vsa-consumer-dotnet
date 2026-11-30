@@ -16,9 +16,10 @@ flowchart LR
 
 | Part | File | Shows |
 |---|---|---|
-| App class | `App/Host/ConsumerApp.cs` | The pack and the web host |
-| Module root | `Features/Counter/CounterModule.cs` | Settings, services, repository |
-| Plugin root | `Plugins/Journal/JournalPlugin.cs` | Settings, a custom pipeline |
+| App class | `App/ConsumerApp.cs` | The kernel of the pack |
+| Entry | `App/Program.cs` | The web host |
+| Module class | `App/Features/Counter/CounterModule.cs` | Settings, services, repository |
+| Plugin class | `App/Plugins/Journal/JournalPlugin.cs` | Settings, a custom pipeline |
 | Validator | `Slices/Increment/IncrementValidator.cs` | A check before the handler |
 | Command | `Slices/Reset/` | A message for other modules |
 | Presenter | `Presenters/CounterPresenter.cs` | Requests down, events up |
@@ -32,16 +33,16 @@ flowchart LR
    ```
 2. Make the app. The folder must have a `nuget.config` with the Umpire feed, for example the one of this repo:
    ```bash
-   dotnet tool exec Umpire.Cli@0.1.0 -y -- new app Consumer
+   dotnet tool exec Umpire.Cli@0.2.0-preview.25 -y -- new app Consumer
    ```
 3. Add the code:
    ```bash
    cd Consumer
-   dotnet umpire add module Counter
-   dotnet umpire add request Increment -m Counter
-   dotnet umpire add request GetCount -m Counter
-   dotnet umpire add command Reset -m Counter
-   dotnet umpire add plugin Journal
+   dotnet tool exec Umpire.Cli@0.2.0-preview.25 -y -- add module Counter
+   dotnet tool exec Umpire.Cli@0.2.0-preview.25 -y -- add request Increment -m Counter
+   dotnet tool exec Umpire.Cli@0.2.0-preview.25 -y -- add request GetCount -m Counter
+   dotnet tool exec Umpire.Cli@0.2.0-preview.25 -y -- add command Reset -m Counter
+   dotnet tool exec Umpire.Cli@0.2.0-preview.25 -y -- add plugin Journal
    ```
 4. Run the tests and the app:
    ```bash
@@ -49,22 +50,22 @@ flowchart LR
    dotnet run --project Consumer.csproj
    ```
 
-The tool writes only new files. The code in the slices, the roots and `Tests/` is custom code on top of them.
+The tool writes only new files. The code in the slices, the module classes and `Tests/` is custom code on top of them.
 
 ## Use Umpire as a dependency
 
-The app gets Umpire from NuGet packages only. It has no copy of the framework source.
+The app gets Umpire from NuGet packages only. It has no copy of the framework source, and no Umpire SDK.
 
 | File | Umpire item |
 |---|---|
-| `global.json` | `Umpire.Sdk` version (`msbuild-sdks`) |
 | `dotnet-tools.json` | `umpire.cli` version |
-| `Consumer.csproj` | `Umpire.Sdk`, `Umpire.Vsa.Hosts.Web`, `Umpire.Vsa.Views`, `Umpire.Engine.Build` |
-| `Tests/App.Tests.csproj` | `Umpire.Vsa.Testing.Unit` |
+| `Consumer.csproj` | `Microsoft.NET.Sdk.Web`, `Umpire.Web`, `Umpire.Engine` |
+| `Tests/App.Tests.csproj` | `Umpire.Testing` |
 | `Directory.Build.props` | All build output in `artifacts~/` |
+| `.umpireconfig` | Rule values and module settings |
 | `nuget.config` | The GitHub Packages feed, token from `GITHUB_TOKEN` |
 
-`Consumer.csproj` is the one root project. It compiles each file in `App/`, `Features/` and `Plugins/`. A module, a slice or a plugin module needs no project.
+`Consumer.csproj` is the one root project. It compiles each file in `App/` and `Views/`. A module, a slice or a plugin module needs no project.
 
 GitHub Packages needs a token, also for public packages:
 
@@ -75,93 +76,93 @@ GitHub Packages needs a token, also for public packages:
 
 ## Composition root
 
-The app class selects the pack and the host:
+The app class names the kernel of the pack, and the entry gives the host:
 
 ```csharp
-public class ConsumerApp : App<Vsa<WebVsaHost>>;
+public class ConsumerApp : App<VsaKernel>;
+
+return await AppBuilder<ConsumerApp>.WithHost(new WebHost(args)).Run();
 ```
 
-`Program.cs` runs it: `return new ConsumerApp().Run(args);`. `Compose` configures the parts in this order:
+The `Composer` configures the parts in this order:
 
 ```mermaid
 flowchart TD
-    A[AppTypes finds roots] --> B[VSA layer installers]
-    B --> C[Plugin roots: Journal]
-    C --> D[Module roots: Counter]
-    D --> E[App ConfigureServices]
+    A[AppTypes finds modules] --> B[VSA kernel install]
+    B --> C[Plugin classes: Journal]
+    C --> D[Module classes: Counter]
+    D --> E[Host step: WebHost]
 ```
 
-### A module root
+### A module class
 
-A module root inherits `Module` or `Module<TSettings>`. The host binds `Modules:<Name>` from the configuration, checks the data annotations, then calls `Configure`.
+A module class inherits `Module` or `Module<TSettings>`. The `Composer` reads its settings, calls `Validate`, then calls `Configure`.
 
 ```csharp
 public sealed class CounterModule : Module<CounterSettings> {
-    public override void Configure(IServiceCollection services, CounterSettings settings) {
+    protected override void Configure(IServiceCollection services, CounterSettings settings) {
         services.AddSingleton(new TallyStore(Tally.Create(TallyId.Main, settings.Max)));
         services.AddScoped<IRepository<Tally, TallyId>, TallyRepository>();
     }
-}
-```
 
-The root registers only what the host cannot find. The host finds the handlers, the validators and the presenters by their base types.
-
-### A plugin root
-
-A plugin module is in `Plugins/<Name>/` and its root inherits `Plugin` or `Plugin<TSettings>`. The host configures the plugin roots before the module roots.
-
-```csharp
-public sealed class JournalPlugin : Plugin<JournalSettings> {
-    public override void Configure(IServiceCollection services, JournalSettings settings) {
-        services.AddSingleton(new JournalLog(settings.MaxLines));
-        services.AddPipeline(new PipelineBuilder<Journaled>()
-            .HandlersOf(typeof(RequestHandler<,>))
-            .AfterStep<WriteJournal>());
+    protected override IEnumerable<string> Validate(CounterSettings settings) {
+        if (settings.Max is < 1 or > CounterSettings.Limit) {
+            yield return $"Max must be 1 to {CounterSettings.Limit}.";
+        }
     }
 }
 ```
 
-A request that derives from `Journaled` goes through this pipeline. Other requests use the default pipeline.
+The module class registers only what the kernel cannot find. The kernel finds the handlers, the validators and the presenters by their base types.
+
+### A plugin class
+
+A plugin module is in `App/Plugins/<Name>/`, and its class inherits `Plugin` or `Plugin<TSettings>`. The `Composer` configures the plugin classes before the module classes.
+
+```csharp
+services.AddPipeline(new PipelineBuilder(typeof(Journaled<>))
+    .HandlersOf(typeof(RequestHandler<,>))
+    .SingleHandler()
+    .EndsRun()
+    .CallsRequestHandlers()
+    .AfterStep<WriteJournal>());
+```
+
+A request that derives from `Journaled<TResponse>` goes through this pipeline. Other requests use the default request pipeline. `WriteJournal` derives from the untyped `AfterStep`, because the pipeline type is an open generic type.
 
 ### Settings
 
-`appsettings.json` gives the settings of each root:
+`.umpireconfig` gives the settings of each module class, in a table with the module name:
 
-```json
-"Modules": {
-  "Counter": { "Max": 5 },
-  "Journal": { "MaxLines": 50 }
-}
+```toml
+[Counter]
+Max = 5
+
+[Journal]
+MaxLines = 50
 ```
 
-If a value is not valid, the start stops with `Modules:Counter is not valid: ...`.
+If a value is not valid, the start stops with `The settings of the module Counter are not valid: ...`.
 
 ### Composition in a test
 
-A test composes the same app with the generic host, with no ASP.NET Core:
+A test composes the same modules with the `Composer`, with no host and no ASP.NET Core:
 
 ```csharp
-var services = new ServiceCollection().AddSingleton<IConfiguration>(configuration);
-await using var app = new Vsa<VsaHost>().CreateHost().Compose(services, new ConsumerApp()).BuildServiceProvider();
+var services = new ServiceCollection();
+var types = new AppTypes(appAssembly: typeof(ConsumerApp).Assembly);
+new Composer(new VsaKernel(), types, HostArguments.Read([]), [new CounterMax(max)]).Compose(services);
 ```
 
-See `Tests/CompositionTests.cs`.
+`CounterMax` is an `ISettingsProvider` of the test. See `Tests/CompositionTests.cs`.
 
 ## Architecture check
 
-Each build of `Consumer.csproj` runs the rule engine. An error fails the build.
-
-`umpire-baseline.txt` holds the errors that the build accepts. Each entry is a rule that fires on code that the Umpire docs allow:
-
-| Code | Files | Reason |
-|---|---|---|
-| `UMP020101` | `IncrementValidator.cs` | The VSA pack has no part for a validator in a slice |
-| `UMP020201` | `Plugins/Journal/**` | The pack has no part for a request base or a pipeline step |
-
-If a fix in Umpire makes an entry stale, the engine gives `UMP030501`. Then run `dotnet build Consumer.csproj -p:UmpireUpdateBaseline=true`.
+Each build of `Consumer.csproj` runs the rule engine. A finding is a build warning, and the build does not fail on it. The app has 0 findings. To make each finding an error for one build, use `dotnet build Consumer.csproj -p:UmpireCheckMode=Error`.
 
 ## Update Umpire
 
-1. Run `dotnet umpire update`. It changes the tool manifest, `global.json` and the project files.
-2. Run `dotnet umpire doctor`. It shows each version that is different.
-3. Run the build and the tests. If the release is new, use `dotnet restore --no-http-cache` one time.
+1. Change the `umpire.cli` version in `dotnet-tools.json`, then run `dotnet tool restore`.
+2. Run `dotnet umpire update`. It moves the Umpire packages to the version of the tool.
+3. Run `dotnet umpire doctor`. It shows each version that is different.
+4. Run the build and the tests. If the release is new, use `dotnet restore --no-http-cache` one time.

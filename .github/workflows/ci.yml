@@ -1,5 +1,5 @@
 # Builds and tests the app with the published Umpire packages from GitHub Packages.
-# The build of Consumer.csproj runs the architecture check (Umpire.Engine.Build).
+# The build of Consumer.csproj runs the architecture check (Umpire.Engine). A finding is a warning.
 name: CI
 
 on:
