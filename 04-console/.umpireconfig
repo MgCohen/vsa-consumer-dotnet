@@ -1,0 +1,5 @@
+# The Umpire file of this app (TOML): the anchor of its build output, the rule values of the analyzers and the module
+# settings. A rule value is a top-level key, for example umpire.UMP010101.max = 140. A module has a table of its name,
+# for example [Notebook] and MaxNotes = 50. A string value needs quotes.
+
+umpire.check.mode = "Error"

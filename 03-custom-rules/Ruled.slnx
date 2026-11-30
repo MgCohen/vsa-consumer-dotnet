@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Ruled.csproj" />
+  <Project Path="Definition/Ruled.Definition.csproj" />
+</Solution>

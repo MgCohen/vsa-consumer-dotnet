@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Umpire.Vsa.Definition" Version="0.2.0-preview.25" PrivateAssets="all" />
+    <ProjectReference Include="../Kernel/Game.Kernel.csproj" />
+  </ItemGroup>
+</Project>

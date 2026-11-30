@@ -1,6 +1,0 @@
-<Solution>
-  <Project Path="Consumer.csproj" />
-  <Folder Name="/Tests/">
-    <Project Path="Tests/App.Tests.csproj" />
-  </Folder>
-</Solution>
