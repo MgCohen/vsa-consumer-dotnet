@@ -1,35 +1,26 @@
 namespace Consumer.Tests;
 
-using Consumer.App.Host;
+using Consumer.Features.Counter;
 using Consumer.Features.Counter.Presenters;
 using Consumer.Features.Counter.Slices.Increment;
 using Consumer.Features.Counter.Slices.Reset;
+using Consumer.Host;
 using Consumer.Plugins.Journal.Handlers.Requests;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Umpire.Vsa;
+using Umpire.Kernels;
+using Umpire.Messages.Contracts;
 using Umpire.Vsa.Composition;
-using Umpire.Vsa.Contracts.Commands;
-using Umpire.Vsa.Presenters;
 
 public sealed class CompositionTests {
-    static ServiceProvider App(int max) {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Modules:Counter:Max"] = $"{max}" })
-            .Build();
-        var services = new ServiceCollection().AddSingleton<IConfiguration>(configuration);
-        return new Vsa<VsaHost>().CreateHost().Compose(services, new ConsumerApp()).BuildServiceProvider();
-    }
-
     [Test]
     public async Task The_journal_plugin_writes_each_increment() {
         await using var app = App(max: 3);
         await using var scope = app.CreateAsyncScope();
         var bus = scope.ServiceProvider.GetRequiredService<IBus>();
 
-        await bus.Send(new IncrementRequest(2));
-        await bus.Send(new IncrementRequest(2));
-        await bus.Send(new IncrementRequest(0));
+        await bus.Publish(new IncrementRequest(2));
+        await bus.Publish(new IncrementRequest(2));
+        await bus.Publish(new IncrementRequest(0));
 
         Assert.That(app.GetRequiredService<JournalLog>().Lines, Is.EqualTo(new[] {
             "IncrementRequest: Accepted",
@@ -54,9 +45,10 @@ public sealed class CompositionTests {
     public async Task Another_module_sends_the_Reset_command() {
         await using var app = App(max: 3);
         await using var scope = app.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IBus>().Send(new IncrementRequest(2));
+        var bus = scope.ServiceProvider.GetRequiredService<IBus>();
+        await bus.Publish(new IncrementRequest(2));
 
-        var reset = await scope.ServiceProvider.GetRequiredService<ICommandSender>().SendAsync(new ResetCommand(), CancellationToken.None);
+        var reset = await bus.Publish(new ResetCommand());
 
         Assert.That(reset.Value, Is.EqualTo(new ResetResult(2)));
     }
@@ -65,6 +57,18 @@ public sealed class CompositionTests {
     public void A_setting_that_is_not_valid_stops_the_start() {
         var start = Assert.Throws<InvalidOperationException>(() => App(max: 0));
 
-        Assert.That(start!.Message, Does.Contain("Modules:Counter is not valid"));
+        Assert.That(start!.Message, Does.Contain("The settings of the module Counter are not valid"));
+    }
+
+    static ServiceProvider App(int max) {
+        var services = new ServiceCollection();
+        var types = new AppTypes(appAssembly: typeof(ConsumerApp).Assembly);
+        new Composer(new VsaKernel(), types, HostArguments.Read([]), [new CounterMax(max)]).Compose(services);
+        return services.BuildServiceProvider();
+    }
+
+    sealed class CounterMax(int max) : ISettingsProvider {
+        public TSettings? Get<TSettings>(Module module) where TSettings : class, new() =>
+            new CounterSettings { Max = max } as TSettings;
     }
 }

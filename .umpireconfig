@@ -1,0 +1,8 @@
+# The Umpire file of this app (TOML): the anchor of its build output, the rule values of the analyzers and the module
+# settings. A module has a table of its name. A string value needs quotes.
+
+[Counter]
+Max = 5
+
+[Journal]
+MaxLines = 50

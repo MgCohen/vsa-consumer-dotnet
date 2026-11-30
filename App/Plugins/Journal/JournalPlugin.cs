@@ -14,4 +14,10 @@ public sealed class JournalPlugin : Plugin<JournalSettings> {
             .HandlersOf(typeof(RequestHandler<,>))
             .AfterStep<WriteJournal>());
     }
+
+    protected override IEnumerable<string> Validate(JournalSettings settings) {
+        if (settings.MaxLines is < 1 or > JournalSettings.Limit) {
+            yield return $"MaxLines must be 1 to {JournalSettings.Limit}.";
+        }
+    }
 }

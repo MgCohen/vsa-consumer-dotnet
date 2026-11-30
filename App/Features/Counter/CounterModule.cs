@@ -11,4 +11,10 @@ public sealed class CounterModule : Module<CounterSettings> {
         services.AddSingleton(new TallyStore(Tally.Create(TallyId.Main, settings.Max)));
         services.AddScoped<IRepository<Tally, TallyId>, TallyRepository>();
     }
+
+    protected override IEnumerable<string> Validate(CounterSettings settings) {
+        if (settings.Max is < 1 or > CounterSettings.Limit) {
+            yield return $"Max must be 1 to {CounterSettings.Limit}.";
+        }
+    }
 }

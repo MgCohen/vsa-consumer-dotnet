@@ -1,4 +1,4 @@
-namespace Consumer.App.Host;
+namespace Consumer.Host;
 
 using Umpire.Kernels;
 using Umpire.Vsa.Composition;

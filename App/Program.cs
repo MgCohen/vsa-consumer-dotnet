@@ -1,4 +1,4 @@
-using Consumer.App.Host;
+using Consumer.Host;
 using Umpire.Hosts.Web;
 using Umpire.Kernels;
 
